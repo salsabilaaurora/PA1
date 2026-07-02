@@ -374,63 +374,29 @@ def load_eval_data():
 def load_eval_file(file_name):
     return pd.read_csv(file_name)
 
-@st.cache_data
-def load_historical_ndvi():
-    possible_files = [
-        Path("ndvi17-24.xlsx"),
-        Path("ndvi17-24.xls"),
-        Path("ndvi17-24.csv"),
-        Path("NDVI17-24.xlsx"),
-        Path("NDVI17-24.xls"),
-        Path("NDVI17-24.csv"),
-    ]
-
-    file_path = None
-
-    for file in possible_files:
-        if file.exists():
-            file_path = file
-            break
-
-    if file_path is None:
-        st.error(
-            "File data historis NDVI tidak ditemukan. "
-            "Pastikan file bernama ndvi17-24.xlsx / ndvi17-24.xls / ndvi17-24.csv "
-            "berada di folder yang sama dengan file dashboard."
-        )
-
-        with st.expander("Cek file yang terbaca di folder dashboard"):
-            st.write([str(p) for p in Path(".").glob("*")])
-
-        st.stop()
-
-    if file_path.suffix.lower() in [".xlsx", ".xls"]:
-        hist = pd.read_excel(file_path)
-    else:
-        hist = pd.read_csv(file_path)
-
-    date_col = None
-    for col in hist.columns:
-        if str(col).lower().strip() in ["date", "tanggal", "time", "periode"]:
-            date_col = col
-            break
-
-    if date_col is None:
-        date_col = hist.columns[0]
-
-    hist[date_col] = pd.to_datetime(hist[date_col])
-    hist = hist.set_index(date_col)
-    hist = hist.sort_index()
-
-    hist["tahun"] = hist.index.year
-    hist["bulan"] = hist.index.month
-
-    return hist
-
 df = load_forecast_data()
 df_cls = load_classification_data()
 df_eval = load_eval_data()
-df_hist = load_historical_ndvi()
+
+@st.cache_data
+def load_actual_2025():
+    # Membaca data
+    df = pd.read_csv("ndvi17-25.csv")
+    
+    # Menggunakan nama kolom yang tepat sesuai gambar: 'DATE'
+    # Jika ingin lebih aman, kita bisa memastikan konversi ke datetime
+    df["Date"] = pd.to_datetime(df["DATE"])
+    
+    # Mengambil tahun dan bulan
+    df["tahun"] = df["Date"].dt.year
+    df["bulan"] = df["Date"].dt.month
+    
+    return df
+
+df_actual = load_actual_2025()
+
+# Tambahkan ini di dekat baris di mana Anda mendefinisikan df = load_forecast_data()
+y_data = None
 
 # =========================
 # DATA MODEL PREDIKSI
@@ -970,7 +936,7 @@ if menu == "Beranda":
     CARD_HEIGHT = 530
     CHART_HEIGHT = 410
 
-    left, middle, factor_col = st.columns(3, gap="medium")
+    left, middle = st.columns(2, gap="medium")
 
     with left:
         with st.container(border=True, height=CARD_HEIGHT):
@@ -1068,7 +1034,7 @@ if menu == "Beranda":
                 unsafe_allow_html=True
             )
 
-            top_low = eda_df.sort_values("NDVI", ascending=True).head(8)
+            top_low = eda_df.sort_values("NDVI", ascending=False).tail(8)
 
             fig_bar = go.Figure()
             fig_bar.add_trace(
@@ -1109,170 +1075,6 @@ if menu == "Beranda":
                 config={"displayModeBar": False},
                 key="bar_ndvi_terendah"
             )
-
-    with factor_col:
-        with st.container(border=True, height=CARD_HEIGHT):
-            st.markdown(
-                """
-                <div class="chart-card-title">Faktor yang Berkaitan dengan NDVI</div>
-                <div class="chart-card-caption">
-                    Ringkasan hasil analisis faktor untuk mengetahui kelompok variabel yang berkaitan dengan variasi nilai NDVI
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-            st.html(
-                f"""
-                <div style="
-                    height:{CHART_HEIGHT}px;
-                    box-sizing:border-box;
-                    overflow:auto;
-                    padding-right:6px;
-                    color:#1e293b;
-                    font-family:Arial, sans-serif;
-                ">
-
-                    <div style="
-                        display:grid;
-                        grid-template-columns:1fr 1fr;
-                        gap:10px;
-                        margin-bottom:12px;
-                    ">
-                        <div style="
-                            background:#ecfdf5;
-                            border:1px solid #bbf7d0;
-                            border-radius:14px;
-                            padding:12px 14px;
-                        ">
-                            <div style="font-size:12px;color:#166534;font-weight:700;margin-bottom:6px;">
-                                Faktor Utama
-                            </div>
-                            <div style="font-size:26px;font-weight:850;color:#14532d;">
-                                5
-                            </div>
-                            <div style="font-size:12px;color:#166534;margin-top:4px;">
-                                Hasil EFA
-                            </div>
-                        </div>
-
-                        <div style="
-                            background:#eff6ff;
-                            border:1px solid #bfdbfe;
-                            border-radius:14px;
-                            padding:12px 14px;
-                        ">
-                            <div style="font-size:12px;color:#1d4ed8;font-weight:700;margin-bottom:6px;">
-                                Model Terbaik
-                            </div>
-                            <div style="font-size:20px;font-weight:850;color:#1e3a8a;">
-                                Random Forest Regression
-                            </div>
-                            <div style="font-size:12px;color:#1e40af;margin-top:4px;">
-                                R² = 0.7078
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="
-                        background:#ffffff;
-                        border:1px solid #e5e7eb;
-                        border-left:6px solid #2E7D32;
-                        border-radius:14px;
-                        padding:13px 15px;
-                        margin-bottom:10px;
-                    ">
-                        <div style="font-size:13px;color:#64748b;font-weight:700;margin-bottom:5px;">
-                            Faktor 1
-                        </div>
-                        <div style="font-size:16px;color:#0f172a;font-weight:800;margin-bottom:4px;">
-                            Kondisi Iklim Kering-Basah
-                        </div>
-                        <div style="font-size:13px;color:#475569;line-height:1.55;">
-                            Variabel dominan: <b>Kelembapan Udara Rata-rata, Lama Penyinaran Matahari, Curah Hujan</b>
-                        </div>
-                    </div>
-
-                    <div style="
-                        background:#ffffff;
-                        border:1px solid #e5e7eb;
-                        border-left:6px solid #B7791F;
-                        border-radius:14px;
-                        padding:13px 15px;
-                        margin-bottom:10px;
-                    ">
-                        <div style="font-size:13px;color:#64748b;font-weight:700;margin-bottom:5px;">
-                            Faktor 2
-                        </div>
-                        <div style="font-size:16px;color:#0f172a;font-weight:800;margin-bottom:4px;">
-                            Kecepatan Angin
-                        </div>
-                        <div style="font-size:13px;color:#475569;line-height:1.55;">
-                            Variabel dominan: <b>Kecepatan Angin Maksimum, Kecepatan Angin Rata-rata</b>
-                        </div>
-                    </div>
-
-                    <div style="
-                        background:#ffffff;
-                        border:1px solid #e5e7eb;
-                        border-left:6px solid #D9C75F;
-                        border-radius:14px;
-                        padding:13px 15px;
-                        margin-bottom:10px;
-                    ">
-                        <div style="font-size:13px;color:#64748b;font-weight:700;margin-bottom:5px;">
-                            Faktor 3
-                        </div>
-                        <div style="font-size:16px;color:#0f172a;font-weight:800;margin-bottom:4px;">
-                            Temperatur Udara
-                        </div>
-                        <div style="font-size:13px;color:#475569;line-height:1.55;">
-                            Variabel dominan: <b>Suhu Minimum, Suhu Maksimum</b>
-                        </div>
-                    </div>
-
-                    <div style="
-                        background:#ffffff;
-                        border:1px solid #e5e7eb;
-                        border-left:6px solid #2563eb;
-                        border-radius:14px;
-                        padding:13px 15px;
-                        margin-bottom:10px;
-                    ">
-                        <div style="font-size:13px;color:#64748b;font-weight:700;margin-bottom:5px;">
-                            Faktor 4
-                        </div>
-                        <div style="font-size:16px;color:#0f172a;font-weight:800;margin-bottom:4px;">
-                            Penggunaan Lahan dan Kependudukan
-                        </div>
-                        <div style="font-size:13px;color:#475569;line-height:1.55;">
-                            Variabel dominan: <b>Luas Lahan Irigasi, Luas Hutan, Jumlah Penduduk Laki-laki</b>
-                        </div>
-                    </div>
-
-                    <div style="
-                        background:#ffffff;
-                        border:1px solid #e5e7eb;
-                        border-left:6px solid #64748b;
-                        border-radius:14px;
-                        padding:13px 15px;
-                    ">
-                        <div style="font-size:13px;color:#64748b;font-weight:700;margin-bottom:5px;">
-                            Faktor 5
-                        </div>
-                        <div style="font-size:16px;color:#0f172a;font-weight:800;margin-bottom:4px;">
-                            Arah Angin dan Temporal
-                        </div>
-                        <div style="font-size:13px;color:#475569;line-height:1.55;">
-                            Variabel dominan: <b>Komponen Arah Angin, Kondisi Angin Tenang, Tahun</b>
-                        </div>
-                    </div>
-
-                </div>
-                """
-            )
-
-    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
 
     with st.container(border=True):
         st.markdown(
@@ -1625,65 +1427,55 @@ elif menu == "Prediksi NDVI":
                 rmse_val, mse_val, mae_val = np.nan, np.nan, np.nan
 
         # =========================
-        # DATA UNTUK LINE CHART
+        # DATA HISTORIS 2017–SEBELUM TAHUN PREDIKSI
         # =========================
+        hist_df = df_actual[
+            df_actual["tahun"] <= selected_year
+        ].copy()
 
-        # Data prediksi tahun terpilih, misalnya 2025
         if city_for_pred == "Semua":
-            y_data = filtered_pred[pred_kabupaten_cols].apply(
-                pd.to_numeric,
-                errors="coerce"
-            ).mean(axis=1)
-            chart_title = "Rata-rata NDVI Jawa Timur"
+            y_hist = (
+                hist_df.groupby("Date")["NDVI"]
+                .mean()
+                .sort_index()
+            )
+        else:
+            y_hist = (
+                hist_df[
+                    hist_df["Kabupaten/Kota"] == city_for_pred
+                ]
+                .groupby("Date")["NDVI"]
+                .mean()
+                .sort_index()
+            )
+
+        # =========================
+        # DATA PREDIKSI 2025
+        # =========================
+        if city_for_pred == "Semua":
+            y_data = (
+                filtered_pred[pred_kabupaten_cols]
+                .apply(pd.to_numeric, errors="coerce")
+                .mean(axis=1)
+            )
         else:
             y_data = pd.to_numeric(
                 filtered_pred[city_for_pred],
                 errors="coerce"
             )
-            chart_title = city_for_pred
 
-        y_data = y_data.dropna()
-        y_data = y_data.groupby(y_data.index).mean().sort_index()
+        y_data.index = pd.date_range(start="2025-01-01", periods=len(y_data), freq="M")
+        combined_line = pd.concat([y_hist, y_data])
 
+        chart_title = (
+            "Seluruh Kabupaten/Kota"
+            if city_for_pred == "Semua"
+            else city_for_pred
+        )
 
         # =========================
-        # DATA HISTORIS 2017–SEBELUM TAHUN PREDIKSI
+        # DATA AKTUAL 2025
         # =========================
-        hist_df = df_hist[
-            df_hist["tahun"] < selected_year
-        ].copy()
-
-        hist_value_cols = [
-            col for col in hist_df.columns
-            if col not in ["tahun", "bulan"]
-        ]
-
-        if city_for_pred == "Semua":
-            y_hist = hist_df[hist_value_cols].apply(
-                pd.to_numeric,
-                errors="coerce"
-            ).mean(axis=1)
-
-        else:
-            # Cocokkan nama wilayah dengan lebih fleksibel
-            hist_col_map = {
-                " ".join(str(col).lower().strip().split()): col
-                for col in hist_value_cols
-            }
-
-            city_key = " ".join(str(city_for_pred).lower().strip().split())
-
-            if city_key in hist_col_map:
-                y_hist = pd.to_numeric(
-                    hist_df[hist_col_map[city_key]],
-                    errors="coerce"
-                )
-            else:
-                y_hist = pd.Series(dtype=float)
-
-        y_hist = y_hist.dropna()
-        y_hist = y_hist.groupby(y_hist.index).mean().sort_index()
-
         if y_data.empty:
             st.warning("Tidak ada data NDVI untuk wilayah yang dipilih.")
         else:
@@ -1780,17 +1572,17 @@ elif menu == "Prediksi NDVI":
 
             top_pred_low = pred_rank.sort_values(
                 "Rata-rata NDVI Prediksi",
-                ascending=True
-            ).head(10)
+                ascending=False
+            ).tail(10)
 
             # =========================
             # ANALISIS PERGESERAN HISTORIS KE PREDIKSI
             # =========================
             hist_compare_start = selected_year - 3
 
-            hist_compare_df = df_hist[
-                (df_hist["tahun"] >= hist_compare_start) &
-                (df_hist["tahun"] < selected_year)
+            hist_compare_df = df_actual[
+                (df_actual["tahun"] >= hist_compare_start) &
+                (df_actual["tahun"] < selected_year)
             ].copy()
 
 
@@ -1850,7 +1642,6 @@ elif menu == "Prediksi NDVI":
                 normalize_wilayah_name(col): col
                 for col in hist_value_cols
             }
-
 
             shift_rows = []
 
@@ -1952,7 +1743,7 @@ elif menu == "Prediksi NDVI":
             left_chart, right_chart = st.columns([1.45, 1], gap="medium")
 
             with left_chart:
-                with st.container(border=True):
+                with st.container(border=True, height=660):
                     st.markdown(
                         f"""
                         <div class="chart-card-title">Pergerakan NDVI {selected_forecast_model}: {chart_title}</div>
@@ -1972,62 +1763,65 @@ elif menu == "Prediksi NDVI":
                     y_axis_min = max(0, y_min - buffer)
                     y_axis_max = min(1, y_max + buffer)
 
+                    st.markdown("##### Filter Periode Grafik")
+                    all_years = ["Semua"] + sorted(combined_line.index.year.unique().tolist())
+                    line_year = st.selectbox("Pilih Tahun untuk Tampilan Grafik", all_years, index=0)
+
+                    y_hist_filtered = y_hist[y_hist.index.year == line_year]
+                    y_data_filtered = y_data[y_data.index.year == line_year]
+
+                    # Logika untuk menentukan data mana yang akan diplot
+                    if line_year == "Semua":
+                        # Gunakan data penuh
+                        y_hist_filtered = y_hist
+                        y_data_filtered = y_data
+                        x_range = [y_hist.index.min(), y_data.index.max()]
+                    else:
+                        # Filter historis
+                        y_hist_filtered = y_hist[y_hist.index.year == line_year]
+                        
+                        # FILTER PENTING: Prediksi hanya muncul jika tahun yang dipilih adalah 2025
+                        if line_year == 2025:
+                            y_data_filtered = y_data
+                        else:
+                            y_data_filtered = pd.Series(dtype=float) # Kosongkan jika bukan tahun prediksi
+                        
+                        # Menentukan rentang sumbu X
+                        start_date = pd.Timestamp(year=line_year, month=1, day=1)
+                        end_date = pd.Timestamp(year=line_year, month=12, day=31)
+                        x_range = [start_date, end_date]
+
                     fig_line = go.Figure()
 
-                    # Garis historis
-                    if not y_hist.empty:
-                        fig_line.add_trace(
-                            go.Scatter(
-                                x=y_hist.index,
-                                y=y_hist,
-                                mode="lines",
-                                line=dict(
-                                    width=3,
-                                    color="#64748b"
-                                ),
-                                name="NDVI Historis"
-                            )
-                        )
-
-                    # Garis prediksi
+                    # Data Aktual 2017–2025
                     fig_line.add_trace(
                         go.Scatter(
-                            x=y_data.index,
-                            y=y_data,
-                            mode="lines+markers",
+                            x=y_hist_filtered.index,
+                            y=y_hist_filtered,
+                            mode="lines",
+                            name="Data Aktual",
                             line=dict(
-                                width=3,
-                                color="#16a34a",
-                                dash="dash"
-                            ),
-                            marker=dict(
-                                size=7,
-                                color="#16a34a"
-                            ),
-                            name=f"Prediksi {selected_forecast_model}"
+                                color="#64748b",
+                                width=3
+                            )
                         )
                     )
 
-                    # Garis penanda awal prediksi
-                    if not y_data.empty:
-                        fig_line.add_vline(
-                            x=y_data.index.min(),
-                            line_width=2,
-                            line_dash="dot",
-                            line_color="#94a3b8"
+                    # Prediksi 2025
+                    fig_line.add_trace(
+                        go.Scatter(
+                            x=y_data_filtered.index,
+                            y=y_data_filtered,
+                            mode="lines+markers",
+                            name=f"Prediksi {selected_forecast_model}",
+                            line=dict(
+                                color="#16a34a",
+                                width=3,
+                                dash="dash"
+                            ),
+                            marker=dict(size=7)
                         )
-
-                        fig_line.add_annotation(
-                            x=y_data.index.min(),
-                            y=y_axis_max,
-                            text="Awal prediksi",
-                            showarrow=False,
-                            yshift=12,
-                            font=dict(
-                                size=12,
-                                color="#64748b"
-                            )
-                        )
+                    )
 
                     x_start = y_hist.index.min() if not y_hist.empty else y_data.index.min()
                     x_end = y_data.index.max()
@@ -2037,9 +1831,9 @@ elif menu == "Prediksi NDVI":
                         xaxis_title="Periode",
                         yaxis_title="Nilai NDVI",
                         xaxis=dict(
-                            range=[x_start, x_end],
-                            tickformat="%Y",
-                            dtick="M12",
+                            range=x_range,
+                            tickformat="%Y" if line_year == "Semua" else "%b %Y",
+                            dtick="M1" if line_year != "Semua" else None,
                             gridcolor="#e5e7eb"
                         ),
                         yaxis=dict(
@@ -2069,7 +1863,7 @@ elif menu == "Prediksi NDVI":
                     )
 
             with right_chart:
-                with st.container(border=True):
+                with st.container(border=True, height =660):
                     st.markdown(
                         """
                         <div class="chart-card-title">Wilayah dengan Prediksi NDVI Terendah</div>
@@ -2100,7 +1894,7 @@ elif menu == "Prediksi NDVI":
                     )
 
                     fig_pred_rank.update_layout(
-                        height=430,
+                        height=570,
                         xaxis_title="Rata-rata NDVI Prediksi",
                         yaxis_title="",
                         showlegend=False,
@@ -2117,16 +1911,13 @@ elif menu == "Prediksi NDVI":
                         ),
                         yaxis=dict(
                             automargin=True,
-                            tickfont=dict(size=11)
+                            tickfont=dict(size=11),
+                            categoryorder='array',
+                            categoryarray=top_pred_low["Kabupaten/Kota"].tolist()
                         )
                     )
 
-                    st.plotly_chart(
-                        fig_pred_rank,
-                        use_container_width=True,
-                        theme=None,
-                        config={"displayModeBar": False}
-                    )
+                    st.plotly_chart(fig_pred_rank, use_container_width=True)
 
             # =========================
             # ANALISIS PERGESERAN HISTORIS KE PREDIKSI
