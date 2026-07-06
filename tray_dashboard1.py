@@ -1464,7 +1464,7 @@ elif menu == "Prediksi NDVI":
                 errors="coerce"
             )
 
-        y_data.index = pd.date_range(start="2025-01-01", periods=len(y_data), freq="M")
+        y_data.index = pd.date_range(start="2025-01-01", periods=len(y_data), freq="MS")
         combined_line = pd.concat([y_hist, y_data])
 
         chart_title = (
